@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Keno Ultra Pro - @filimoon21</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root {
+    --bg: #0a0a0a; --gold: #f39c12; --green: #2ecc71;
+    --red: #e74c3c; --card: #161616; --num-bg: #2c3e50;
+}
+body {
+    font-family: 'Segoe UI', Roboto, sans-serif;
+    background-color: var(--bg); color: white;
+    margin: 0; padding: 10px; text-align: center;
+    overflow-x: auto; user-select: none;
+}
+/* Header & Balance */
+.header {
+    background: linear-gradient(145deg, #222, #000);
+    padding: 15px; border-radius: 20px;
+    border: 2px solid var(--gold); margin-bottom: 12px;
+    box-shadow: 0 5px 15px rgba(243,156,18,0.2);
+}
+.balance { font-size: 32px; font-weight: 900; color: var(--gold); text-shadow: 0 0 10px rgba(243,156,18,0.5); }
+/* Animation Display */
+.display-area {
+    background: var(--card); border-radius: 18px; padding: 15px;
+    margin-bottom: 12px; border: 1px solid #333; min-height: 150px;
+}
+#currentNum { font-size: 70px; font-weight: 900; color: var(--gold); margin: 0; transition: 0.2s; }
+.balls-container { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; overflow-x:auto; }
+.ball {
+    width: 32px; height: 32px; background: radial-gradient(circle at 30% 30%, #555, #000);
+    border-radius: 50%; font-size: 13px; font-weight: bold;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid var(--gold); animation: pop 0.4s cubic-bezier(0.175,0.885,0.32,1.275);
+}
+/* Number Grid */
+.grid {
+    display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px;
+    background: #000; padding: 12px; border-radius: 15px; border: 1px solid #222;
+}
+.num {
+    background: var(--num-bg); padding: 12px 0; font-size: 14px;
+    border-radius: 8px; cursor: pointer; transition: 0.2s; font-weight: bold;
+}
+.num.selected { background: var(--gold); color: #000; transform: scale(0.95); }
+.num.winner { background: var(--green) !important; color: white; animation: pulse 0.5s infinite alternate; }
+/* Buttons & Inputs */
+input[type="number"] {
+    width: 50%; padding: 12px; background: #000; border: 2px solid #333;
+    color: var(--gold); border-radius: 10px; font-size: 20px; font-weight: bold; text-align: center;
+}
+.btn {
+    padding: 16px; border: none; border-radius: 15px;
+    font-weight: bold; cursor: pointer; width: 100%; font-size: 18px; margin-top: 10px;
+}
+.play-btn { background: linear-gradient(to right, #f39c12, #d35400); color: #000; }
+.play-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.wallet-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.dep-btn { background: var(--green); color: white; }
+.with-btn { background: var(--red); color: white; }
+/* Admin & Panels */
+.panel {
+    background: rgba(26,26,26,0.95); padding: 15px; border-radius: 15px;
+    margin-top: 10px; display: none; text-align: left; border-left: 5px solid var(--gold);
+}
+#adminPanel {
+    position: fixed; top: 15%; left: 5%; width: 90%; background: #1a1a1a;
+    border: 3px solid var(--gold); padding: 20px; border-radius: 20px; z-index: 1000; display: none;
+}
+@keyframes pop { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes pulse { from { box-shadow: 0 0 5px var(--green); } to { box-shadow: 0 0 15px var(--green); } }
+</style>
+</head>
+<body ontouchstart="lastTap=Date.now()" ontouchend="handleDoubleTap()">
+
+<div class="header">
+    <div id="userName" style="font-size: 12px; color: #aaa;">ተጫዋች</div>
+    <div class="balance"><span id="balanceDisplay">190.00</span> ETB</div>
+</div>
+
+<div class="display-area">
+    <div id="currentNum">--</div>
+    <div id="ballsContainer" class="balls-container"></div>
+</div>
+
+<div style="margin-bottom: 10px;">
+    <label style="font-size: 11px; color: var(--gold);">የውርርድ መጠን (BET)</label><br>
+    <input type="number" id="betInput" value="10" min="10">
+</div>
+
+<div class="grid" id="kenoGrid"></div>
+
+<button id="playBtn" class="btn play-btn" onclick="startGame()">🎰 እጣ አውጣ (Live Draw)</button>
+
+<div class="wallet-btns">
+    <button class="btn dep-btn" onclick="togglePanel('depPanel')">ገንዘብ አስገባ</button>
+    <button class="btn with-btn" onclick="handleWithdraw()">ገንዘብ አውጣ</button>
+</div>
+
+<div id="depPanel" class="panel">
+    <b style="color:var(--gold)">💰 አካውንት ለመሙላት፡</b><br>
+    1. በቴሌብር ወደ <b style="color:white">0998012433</b> ይላኩ።<br>
+    2. ስክሪንሹቱን ለ <a href="https://t.me/filimoon21" style="color:var(--gold)">@filimoon21</a> ይላኩ።
+</div>
+
+<div id="adminPanel">
+    <h2 style="color:var(--gold)">Admin Panel</h2>
+    <input type="text" id="targetId" placeholder="የተጫዋች ID" style="width:90%"><br>
+    <input type="number" id="addAmt" placeholder="የገንዘብ መጠን" style="width:90%"><br>
+    <button class="btn dep-btn" onclick="adminAddBalance()">ባላንስ ጨምር</button>
+    <button class="btn with-btn" onclick="togglePanel('adminPanel')">ዝጋ</button>
+</div>
+
+<script>
+const tg = window.Telegram.WebApp;
+tg.expand();
+
+let balance = parseFloat(localStorage.getItem('keno_balance')) || 190.00;
+let selectedNums = new Set();
+let isPlaying = false;
+let maxSelection = 5;
+let lastTap = 0;
+
+const user = tg.initDataUnsafe.user;
+if(user) document.getElementById('userName').innerText = user.first_name;
+
+// Grid Generation
+const grid = document.getElementById('kenoGrid');
+for (let i = 1; i <= 80; i++) {
+    const d = document.createElement('div');
+    d.className = 'num'; d.id = `n-${i}`; d.innerText = i;
+    d.onclick = () => {
+        if(isPlaying) return;
+        if(selectedNums.has(i)) {
+            selectedNums.delete(i); d.classList.remove('selected');
+        } else if(selectedNums.size < maxSelection) {
+            selectedNums.add(i); d.classList.add('selected');
+        } else {
+            tg.showAlert(`ቢበዛ ${maxSelection} ቁጥሮችን ብቻ መምረጥ ይችላሉ!`);
+        }
+    };
+    grid.appendChild(d);
+}
+
+function updateUI() {
+    document.getElementById('balanceDisplay').innerText = balance.toFixed(2);
+    localStorage.setItem('keno_balance', balance);
+}
+
+async function startGame() {
+    const bet = parseFloat(document.getElementById('betInput').value);
+    if(selectedNums.size !== 2 && selectedNums.size !== 5) return tg.showAlert("እባክዎ 2 ወይም 5 ቁጥሮችን ይምረጡ!");
+    if(balance < bet) return tg.showAlert("በቂ ባላንስ የለዎትም!");
+
+    isPlaying = true;
+    balance -= bet; updateUI();
+    
+    document.getElementById('playBtn').disabled = true;
+    document.getElementById('ballsContainer').innerHTML = "";
+    document.querySelectorAll('.num').forEach(n => n.classList.remove('winner'));
+
+    let winners = [];
+    while(winners.length < 20) {
+        let r = Math.floor(Math.random() * 80) + 1;
+        if(!winners.includes(r)) winners.push(r);
+    }
+
+    for(let n of winners) {
+        document.getElementById('currentNum').innerText = n;
+        const b = document.createElement('div'); b.className = 'ball'; b.innerText = n;
+        document.getElementById('ballsContainer').appendChild(b);
+        const gridCell = document.getElementById(`n-${n}`);
+        if(gridCell) gridCell.classList.add('winner');
+        await new Promise(r => setTimeout(r, 700));
+    }
+
+    let hits = Array.from(selectedNums).filter(x => winners.includes(x)).length;
+    let winAmt = 0;
+    if(selectedNums.size === 2) {
+        if(hits === 2) winAmt = bet * 3;
+        else if(hits === 1) winAmt = bet;
+    } else if(selectedNums.size === 5) {
+        if(hits === 5) winAmt = bet * 100;
+        else if(hits === 4) winAmt = bet;
+    }
+
+    if(winAmt > 0) {
+        balance += winAmt;
+        tg.showAlert(`🎉 እንኳን ደስ አለዎት! ${hits} ቁጥሮች ገጥመው ${winAmt} ETB አሸንፈዋል!`);
+    } else {
+        tg.showAlert(`ዕድል ለሌላ ጊዜ! ${hits} ቁጥሮች ብቻ ናቸው የገጠሙት።`);
+    }
+
+    isPlaying = false;
+    document.getElementById('playBtn').disabled = false;
+    updateUI();
+}
+
+function handleDoubleTap() {
+    const now = Date.now();
+    if(now - lastTap < 400) {
+        const pw = prompt("Admin Password:");
+        if(pw === "fuadiran2129") document.getElementById('adminPanel').style.display="block";
+    }
+    lastTap = now;
+}
+
+function adminAddBalance() {
+    const id = document.getElementById('targetId').value;
+    const amt = parseFloat(document.getElementById('addAmt').value);
+    if(id && amt) { balance += amt; updateUI(); tg.showAlert(`ለ ID ${id} የ ${amt} ብር ክፍያ ተፈጽሟል!`);}
+}
+
+function handleWithdraw() {
+    if(balance < 100) return tg.showAlert("ቢያንስ 100 ብር ያስፈልጋል!");
+    tg.showConfirm(`የ ${balance.toFixed(2)} ብር ወጪ ጥያቄ ለ @filimoon21 ይላክ?`, (ok) => {
+        if(ok) {
+            const data = {
+                action: "withdraw",
+                amt: balance.toFixed(2),
+                user: user ? user.first_name : "Guest",
+                id: user ? user.id : "000",
+                account: "0998012433 (Telebirr)"
+            };
+            tg.sendData(JSON.stringify(data));
+            tg.close();
+        }
+    });
+}
+
+function togglePanel(id) {
+    const p = document.getElementById(id);
+    p.style.display = p.style.display === "block" ? "none" : "block";
+}
+
+updateUI();
+</script>
+</body>
+</html>
